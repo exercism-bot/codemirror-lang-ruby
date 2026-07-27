@@ -22,11 +22,14 @@ import {
   SetterName,
   Label,
   EndlessRangeOp,
+  TernaryColon,
+  BlockParamsEnd,
   sameLine,
   ModIf,
   ModUnless,
   ModWhile,
-  ModUntil
+  ModUntil,
+  ModRescue
 } from "./parser.terms.js"
 
 const enum Ch {
@@ -92,6 +95,16 @@ function atLineStart(input: InputStream) {
   for (let back = -1; ; back--) {
     const ch = input.peek(back)
     if (ch == Ch.EOF || ch == Ch.Newline) return true
+    if (ch != Ch.Space && ch != Ch.Tab && ch != Ch.Return) return false
+  }
+}
+
+// A semicolon ends a statement as squarely as a newline does, so anything that
+// asks whether it stands at the start of a statement accepts either.
+function atStatementStart(input: InputStream) {
+  for (let back = -1; ; back--) {
+    const ch = input.peek(back)
+    if (ch == Ch.EOF || ch == Ch.Newline || ch == Ch.Semicolon) return true
     if (ch != Ch.Space && ch != Ch.Tab && ch != Ch.Return) return false
   }
 }
@@ -444,10 +457,26 @@ export const contextual = new ExternalTokenizer((input: InputStream, stack: Stac
   // `x rescue nil` catches an error in one expression and `rescue` on a line of
   // its own opens a clause. Ruby tells them apart by the newline, and so does
   // this: only the second may stand at the start of a line.
-  if (input.next == Ch.LowerR && atLineStart(input) && matches(input, "rescue") &&
-      !isWordChar(input.peek(6)) && stack.canShift(RescueWord)) {
+  if (input.next == Ch.LowerR && matches(input, "rescue") && !isWordChar(input.peek(6))) {
+    const opensAClause = atStatementStart(input)
     input.advance(6)
-    return input.acceptToken(RescueWord)
+    return input.acceptToken(opensAClause ? RescueWord : ModRescue)
+  }
+
+  // The pipe that closes a block's parameters is the same character as the one
+  // that ors two numbers, and `{ |i, k = 0| ... }` puts a number in front of it.
+  // Only the closing pipe may stand where the parameters end.
+  if (input.next == Ch.Pipe && stack.canShift(BlockParamsEnd)) {
+    input.advance()
+    return input.acceptToken(BlockParamsEnd)
+  }
+
+  // `a ? b:c` is a ternary and `f :c` passes a symbol, and both spell the colon
+  // against the name that follows it. Only one of them can be waiting for the
+  // middle of a ternary, so the parser is asked which is.
+  if (input.next == Ch.Colon && input.peek(1) != Ch.Colon && stack.canShift(TernaryColon)) {
+    input.advance()
+    return input.acceptToken(TernaryColon)
   }
 
   // `1..` runs to no end and `1 .. 5` runs to five. Whether the range has a
@@ -493,7 +522,7 @@ export const contextual = new ExternalTokenizer((input: InputStream, stack: Stac
     }
   }
 
-  if (!atLineStart(input)) {
+  if (!atStatementStart(input)) {
     for (const [word, term] of modifiers) {
       if (input.next != word.charCodeAt(0) || !matches(input, word)) continue
       if (isWordChar(input.peek(word.length)) || !stack.canShift(term)) break

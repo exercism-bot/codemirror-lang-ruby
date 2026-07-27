@@ -39,11 +39,11 @@ older that is still written every day: heredocs of all four kinds, percent
 literals with any delimiter, singleton classes, operator methods, `begin`
 blocks with their rescue and ensure, and blocks in both spellings.
 
-Measured against 1445 Ruby files from Rosetta Code, 94.67% parse with no error
-node. Of the 77 that do not, roughly a third are irb transcripts, C or shell
-saved with a `.rb` name, and another handful are snippets that were cut off
-mid-string. What is left is mostly calls written without parentheses whose
-first argument is a plain name.
+Measured against 1445 Ruby files from Rosetta Code, 95.64% parse with no error
+node. Of the 63 that do not, 39 are not Ruby: irb transcripts, C and shell
+saved with a `.rb` name, snippets cut off in the middle of a string, and
+pseudo-code with a literal `...` in it. The 24 that are Ruby average two error
+nodes each, and no two of them are the same problem.
 
 ## What a tokenizer has to settle
 
@@ -89,18 +89,13 @@ string into pieces and the grammar parses what lies between them.
 
 ## What the tree does not say
 
-Three things are deliberately shallower than the language reference.
+Two things are deliberately shallower than the language reference.
 
-**A call without parentheses needs a distinctive first argument.** `puts "hi"`
-and `attr_reader :name` are read as calls, because a string and a symbol are
-argument-shaped. `foo bar` is read as two names, because deciding otherwise
-would need to know whether `foo` is a method or a local variable, which is a
-question about the program rather than about the text. Both readings colour the
-same words the same way.
-
-**A colon written against a name is a hash key.** `a ? b:c` spells a ternary
-with the key `b:` in the middle of it, and this grammar reads the key. Ruby
-itself warns about that spelling; `a ? b : c` is read as the ternary it is.
+**A call without parentheses takes one argument.** `puts result` and
+`Marshal.load(Marshal.dump orig)` are read as calls; `foo a, b` without
+brackets keeps only the first argument in the call. Ruby decides the rest by
+knowing whether each name is a method or a local variable, which is a question
+about the program rather than about the text.
 
 **Patterns are expressions.** `case x in {name: String}` holds a shape that only
 appears after `in`. Rather than carry a second grammar for patterns, the hash

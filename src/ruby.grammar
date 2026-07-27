@@ -38,12 +38,11 @@
 // inside it, and that expression may hold another string.
 //
 // One decision about the tree is worth saying out loud. A call written without
-// parentheses is only read as a call when its first argument stands on the same
-// line and is something that could not begin a statement of its own: a string,
-// a symbol, a number, a regular expression, a constant, or a variable with a
-// sigil. `puts "hi"` and `attr_reader :name` are calls; `foo bar` is two names,
-// and this grammar reads it as two. Nothing is lost by that but the shape of
-// the tree, since either reading colours the same words the same way.
+// parentheses takes one argument, and it must stand on the same line and begin
+// with something that is not an operator. `puts result` and `attr_reader :name`
+// are calls; `foo a, b` keeps only `a`. Ruby decides the rest by knowing which
+// names are methods and which are local variables, which is a question about
+// the program rather than about the text.
 
 @precedence {
   member @left,
@@ -129,7 +128,7 @@ CaseStatement {
 
 WhenClause { kw<"when"> expressionList kw<"then">? Body }
 
-InClause { kw<"in"> pattern kw<"then">? Body }
+InClause { kw<"in"> pattern ("," pattern)* kw<"then">? Body }
 
 BeginStatement { kw<"begin"> BodyWithRescue kw<"end"> }
 
@@ -166,9 +165,13 @@ MethodName { callName | SetterName | operatorMethodName }
 callName { Identifier | Constant | keywordName }
 
 operatorMethodName {
-  ArithOp | CompareOp | EqualOp | BitOp | ShiftOp | MatchOp | PowOp | UnaryOp |
+  UnaryMethodName | CompareOp | EqualOp | BitOp | ShiftOp | MatchOp | PowOp | UnaryOp |
   IndexName | "!" | "<" | ">" | "&" | "|" | "^" | "*" | "%" | "/" | "+" | "-"
 }
+
+// `-@` names the method behind a unary minus. It is two tokens rather than one
+// so that the `-` of `-@x` is still a minus and the `@x` still a variable.
+UnaryMethodName { ("+" | "-") "@" }
 
 IndexName { "[" "]" (!member "=")? }
 
@@ -328,7 +331,8 @@ CommandHashEntry { commandFirst !command "=>" expression | Label expression }
 commandFirst {
   !command (String | PercentLiteral | Symbol | Regex | Heredoc | Integer | Float |
             CharLiteral | Constant | InstanceVariable | ClassVariable | GlobalVariable |
-            Boolean | Nil)
+            Boolean | Nil | Identifier | SelfExpression | HashLiteral | Lambda |
+            NumberedParameter | DefinedExpression)
 }
 
 IndexExpression { expression !index "[" (argument ("," argument)*)? ","? "]" }
@@ -339,7 +343,7 @@ BraceBlock { BlockBrace BlockParameters? statement* "}" }
 
 DoBlock { kw<"do"> BlockParameters? BodyWithRescue kw<"end"> }
 
-BlockParameters { "|" (parameter ("," parameter)*)? ","? ("," ShiftOp ParameterName)? "|" }
+BlockParameters { "|" (parameter ("," parameter)*)? ","? ("," ShiftOp ParameterName)? BlockParamsEnd }
 
 Lambda { "->" (ParameterList | bareParameter ("," bareParameter)*)? (BraceBlock | DoBlock) }
 
@@ -375,7 +379,7 @@ OperatorAssignment { expression !assign OpAssign expression }
 BinaryExpression {
   expression !pow PowOp expression |
   expression !mul ("*" | "/" | "%") expression |
-  expression !add (ArithOp | "+" | "-") expression |
+  expression !add ("+" | "-") expression |
   expression !shift ShiftOp expression |
   expression !band ("&" | AndOp) expression |
   expression !bor ("|" | "^" | OrOp) expression |
@@ -394,9 +398,9 @@ RangeExpression {
   expression !range EndlessRangeOp
 }
 
-TernaryExpression { expression !ternary "?" expression Colon expression }
+TernaryExpression { expression !ternary "?" expression TernaryColon expression }
 
-RescueModifier { expression !rescueMod kw<"rescue"> expression }
+RescueModifier { expression !rescueMod ModRescue expression }
 
 // ── Tokens ────────────────────────────────────────────────────────────────────
 
@@ -446,7 +450,8 @@ keywordName {
 
 @external tokens contextual from "./tokens" {
   BlockBrace, ParamParen, ArgParen, LoopDo, RescueWord, SetterName, Label,
-  EndlessRangeOp, ModIf, ModUnless, ModWhile, ModUntil
+  EndlessRangeOp, TernaryColon, BlockParamsEnd,
+  ModIf, ModUnless, ModWhile, ModUntil, ModRescue
 }
 
 @external tokens lineMarks from "./tokens" { sameLine }
@@ -506,19 +511,17 @@ keywordName {
   AndOp { "&&" }
   OrOp { "||" }
   RangeOp { "..." | ".." }
-  ArithOp { "+@" | "-@" }
   UnaryOp { "!" }
   BitOp { "~" }
-  Colon { ":" }
 
   "->" "=>" "&." "::" "." "," ";" "(" ")" "[" "]" "{" "}" "|" "^" "&" "*" "/" "%"
-  "+" "-" "<" ">" "=" "?" "!" "~"
+  "+" "-" "<" ">" "=" "?" "!" "~" "@"
 
   @precedence { Float, Integer, RangeOp, "." }
-  @precedence { ClassVariable, InstanceVariable }
-  @precedence { "::", SymbolLiteral, Colon, Constant, identifier }
+  @precedence { ClassVariable, InstanceVariable, "@" }
+  @precedence { "::", SymbolLiteral, Constant, identifier }
   @precedence { NumberedParameter, identifier }
-  @precedence { OpAssign, PowOp, EqualOp, MatchOp, CompareOp, ShiftOp, AndOp, OrOp, ArithOp }
+  @precedence { OpAssign, PowOp, EqualOp, MatchOp, CompareOp, ShiftOp, AndOp, OrOp }
   @precedence { PowOp, "*" }
   @precedence { ShiftOp, "<", ">" }
   @precedence { CompareOp, "<", ">" }

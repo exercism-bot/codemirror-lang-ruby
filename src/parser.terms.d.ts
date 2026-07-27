@@ -23,8 +23,11 @@ export declare const RescueWord: number
 export declare const SetterName: number
 export declare const Label: number
 export declare const EndlessRangeOp: number
+export declare const TernaryColon: number
+export declare const BlockParamsEnd: number
 export declare const sameLine: number
 export declare const ModIf: number
 export declare const ModUnless: number
 export declare const ModWhile: number
 export declare const ModUntil: number
+export declare const ModRescue: number

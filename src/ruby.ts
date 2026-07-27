@@ -60,7 +60,7 @@ export const rubyLanguage = LRLanguage.define({
           t.controlKeyword,
         "return yield begin rescue ensure end": t.controlKeyword,
         "LoopDo ModIf ModUnless ModWhile ModUntil": t.controlKeyword,
-        RescueWord: t.controlKeyword,
+        "RescueWord ModRescue": t.controlKeyword,
         "and or not defined? proc": t.operatorKeyword,
         "self super": t.self,
         nil: t.null,
@@ -96,11 +96,11 @@ export const rubyLanguage = LRLanguage.define({
         Identifier: t.variableName,
         "= SetterName/=": t.definitionOperator,
         OpAssign: t.updateOperator,
-        "ArithOp CompareOp EqualOp MatchOp BitOp ShiftOp AndOp OrOp PowOp UnaryOp":
+        "CompareOp EqualOp MatchOp BitOp ShiftOp AndOp OrOp PowOp UnaryOp UnaryMethodName":
           t.operator,
         "RangeOp EndlessRangeOp":
           t.operator,
-        '+ - "*" "/" % < > "!" ~ ^ & | ?': t.operator,
+        '+ - "*" "/" % < > "!" ~ ^ & | ? BlockParamsEnd': t.operator,
         "-> =>": t.punctuation,
         "( )": t.paren,
         "ParamParen ArgParen": t.paren,
@@ -108,7 +108,7 @@ export const rubyLanguage = LRLanguage.define({
         "{ } BlockBrace": t.brace,
         ". &. ::": t.derefOperator,
         ", ;": t.separator,
-        ": Colon": t.punctuation
+        TernaryColon: t.punctuation
       })
     ]
   }),

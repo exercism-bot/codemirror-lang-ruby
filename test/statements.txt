@@ -4,7 +4,7 @@ items.each { |item| puts item }
 
 ==>
 
-Program(ExpressionStatement(MethodCall(MemberExpression(Identifier,".",Identifier),BlockArgument(BraceBlock(BlockBrace,BlockParameters("|",ParameterName(Identifier),"|"),ExpressionStatement(Identifier),ExpressionStatement(Identifier),"}")))))
+Program(ExpressionStatement(MethodCall(MemberExpression(Identifier,".",Identifier),BlockArgument(BraceBlock(BlockBrace,BlockParameters("|",ParameterName(Identifier),BlockParamsEnd),ExpressionStatement(Identifier),ExpressionStatement(Identifier),"}")))))
 
 # A do block reads the same way
 
@@ -14,7 +14,7 @@ end
 
 ==>
 
-Program(ExpressionStatement(MethodCall(MemberExpression(Identifier,".",Identifier),BlockArgument(DoBlock(do,BlockParameters("|",ParameterName(Identifier),"|"),BodyWithRescue(ExpressionStatement(Identifier),ExpressionStatement(Identifier)),end)))))
+Program(ExpressionStatement(MethodCall(MemberExpression(Identifier,".",Identifier),BlockArgument(DoBlock(do,BlockParameters("|",ParameterName(Identifier),BlockParamsEnd),BodyWithRescue(ExpressionStatement(Identifier),ExpressionStatement(Identifier)),end)))))
 
 # A loop may spell its body opener and still not take a block
 

@@ -84,5 +84,5 @@ label = ready ? :yes : :no
 
 ==>
 
-Program(ExpressionStatement(Assignment(Identifier,"=",TernaryExpression(Identifier,"?",Symbol(SymbolLiteral),Colon,Symbol(SymbolLiteral)))))
+Program(ExpressionStatement(Assignment(Identifier,"=",TernaryExpression(Identifier,"?",Symbol(SymbolLiteral),TernaryColon,Symbol(SymbolLiteral)))))
 
