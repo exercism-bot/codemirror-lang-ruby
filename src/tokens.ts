@@ -20,6 +20,8 @@ import {
   LoopDo,
   RescueWord,
   SetterName,
+  Label,
+  EndlessRangeOp,
   sameLine,
   ModIf,
   ModUnless,
@@ -348,7 +350,17 @@ function looksLikeRegex(input: InputStream) {
   const spacedRight = after == Ch.Space || after == Ch.Tab || after == Ch.EOF
   if (spacedLeft && spacedRight) return false
   if (!spacedLeft && !isOpener(before)) return false
-  return closesOnThisLine(input)
+  // Where a division could not have stood at all, the pattern is free to run
+  // over as many lines as it likes, which is what `/x` mode is for.
+  return closes(input, afterOpener(input) ? 4000 : 0)
+}
+
+function afterOpener(input: InputStream) {
+  for (let back = -1; ; back--) {
+    const ch = input.peek(back)
+    if (ch == Ch.Space || ch == Ch.Tab) continue
+    return ch == Ch.EOF || ch == Ch.Newline || isOpener(ch)
+  }
 }
 
 function isOpener(ch: number) {
@@ -367,10 +379,14 @@ function isOpener(ch: number) {
   )
 }
 
-function closesOnThisLine(input: InputStream) {
-  for (let pos = 1; pos < 400; pos++) {
+function closes(input: InputStream, overrun: number) {
+  const limit = 400 + overrun
+  let lines = 0
+  for (let pos = 1; pos < limit; pos++) {
     const ch = input.peek(pos)
-    if (ch == Ch.EOF || ch == Ch.Newline) return false
+    if (ch == Ch.EOF) return false
+    if (ch == Ch.Newline && !overrun) return false
+    if (ch == Ch.Newline && ++lines > 40) return false
     if (ch == Ch.Backslash) {
       pos++
       continue
@@ -434,6 +450,34 @@ export const contextual = new ExternalTokenizer((input: InputStream, stack: Stac
     return input.acceptToken(RescueWord)
   }
 
+  // `1..` runs to no end and `1 .. 5` runs to five. Whether the range has a
+  // right-hand side is a question about what follows the dots, and the parser
+  // would have to guess before it could see that far.
+  if (input.next == Ch.Dot && input.peek(1) == Ch.Dot) {
+    let pos = input.peek(2) == Ch.Dot ? 3 : 2
+    while (input.peek(pos) == Ch.Space || input.peek(pos) == Ch.Tab) pos++
+    const after = input.peek(pos)
+    if (after == Ch.EOF || after == Ch.Newline || after == Ch.Return || after == Ch.ParenR ||
+        after == Ch.BracketR || after == Ch.BraceR || after == Ch.Comma || after == Ch.Semicolon) {
+      input.advance(input.peek(2) == Ch.Dot ? 3 : 2)
+      return input.acceptToken(EndlessRangeOp)
+    }
+    return
+  }
+
+  // `name:` is a hash key and `Name::Other` is a path through two constants.
+  // A regular token would take the longer match and read `A::B` as the key `A:`
+  // followed by the symbol `:B`, so the second colon is looked at first.
+  if ((stack.canShift(Label) || stack.canShift(sameLine)) &&
+      isWordChar(input.next) && !(input.next >= Ch.Zero && input.next <= Ch.Nine)) {
+    let pos = 0
+    while (isWordChar(input.peek(pos))) pos++
+    if (input.peek(pos) == Ch.Colon && input.peek(pos + 1) != Ch.Colon) {
+      input.advance(pos + 1)
+      return input.acceptToken(Label)
+    }
+  }
+
   // `def name=(v)` defines a setter and `def name = v` is a one-line method.
   // The `=` belongs to the name only when it is written against it, which is
   // Ruby's own rule and one no grammar can see.
@@ -479,8 +523,9 @@ export const contextual = new ExternalTokenizer((input: InputStream, stack: Stac
   // The parenthesis after `def name` opens a parameter list, and the one after
   // anything else opens an expression. Only the first of those may stand where
   // a parameter list may stand, so the parser is asked which this is rather
-  // than left to read `(x = 1)` both ways.
-  if (input.next != Ch.ParenL) return
+  // than left to read `(x = 1)` both ways. Both belong to what precedes them,
+  // so a parenthesis that opens a line belongs to neither.
+  if (input.next != Ch.ParenL || atLineStart(input)) return
   if (stack.canShift(ParamParen)) {
     input.advance()
     return input.acceptToken(ParamParen)

@@ -21,6 +21,8 @@ export declare const ArgParen: number
 export declare const LoopDo: number
 export declare const RescueWord: number
 export declare const SetterName: number
+export declare const Label: number
+export declare const EndlessRangeOp: number
 export declare const sameLine: number
 export declare const ModIf: number
 export declare const ModUnless: number

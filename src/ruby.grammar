@@ -3,7 +3,7 @@
 // Written against Ruby 3.3: pattern matching, endless methods, hash shorthand,
 // rightward assignment, and everything older that is still written every day.
 //
-// Ruby's lexer is the hard half of Ruby. Six things cannot be written down as
+// Ruby's lexer is the hard half of Ruby. Seven things cannot be written down as
 // a grammar, and they are the whole of tokens.ts.
 //
 // **A slash is a regular expression or a division.** `a / b` divides and
@@ -25,6 +25,10 @@
 // read at the newline by looking back at the line that just ended, and it is
 // skipped like whitespace, so the promise itself is the token that carries the
 // string.
+//
+// **A colon is a hash key or a punctuation mark.** `a:` written against a name
+// is a key, and the second colon of `A::B` says it is not. A regular token
+// takes the longer match and gets that backwards.
 //
 // **A percent literal chooses its own delimiter.** `%w[a b]`, `%i(x y)`,
 // `%q{...}` and `%r|...|` are all one form with a delimiter picked per use, and
@@ -319,7 +323,7 @@ BeginlessRange { RangeOp expression }
 // could not have been a statement of its own. See the note at the top.
 commandArguments { sameLine (CommandHashEntry | commandFirst) (!command "," argument)* }
 
-CommandHashEntry { commandFirst !command "=>" expression }
+CommandHashEntry { commandFirst !command "=>" expression | Label expression }
 
 commandFirst {
   !command (String | PercentLiteral | Symbol | Regex | Heredoc | Integer | Float |
@@ -387,7 +391,7 @@ NotExpression { !notWord kw<"not"> expression }
 
 RangeExpression {
   expression !range RangeOp expression |
-  expression !range RangeOp
+  expression !range EndlessRangeOp
 }
 
 TernaryExpression { expression !ternary "?" expression Colon expression }
@@ -441,8 +445,8 @@ keywordName {
 @external tokens regexes from "./tokens" { RegexStart, RegexEnd }
 
 @external tokens contextual from "./tokens" {
-  BlockBrace, ParamParen, ArgParen, LoopDo, RescueWord, SetterName,
-  ModIf, ModUnless, ModWhile, ModUntil
+  BlockBrace, ParamParen, ArgParen, LoopDo, RescueWord, SetterName, Label,
+  EndlessRangeOp, ModIf, ModUnless, ModWhile, ModUntil
 }
 
 @external tokens lineMarks from "./tokens" { sameLine }
@@ -467,8 +471,6 @@ keywordName {
   GlobalVariable { "$" (identifierChar+ | $[!@&`'+~=/\\,;.<>_*$?:"0-9]) }
 
   NumberedParameter { "_" $[1-9] }
-
-  Label { (identifier | Constant) ":" }
 
   SymbolLiteral {
     ":" (identifier | Constant | "[]" "="? | "<=>" | "===" | "==" | "=~" | "!~" |
@@ -514,7 +516,7 @@ keywordName {
 
   @precedence { Float, Integer, RangeOp, "." }
   @precedence { ClassVariable, InstanceVariable }
-  @precedence { "::", Constant, Label, SymbolLiteral, Colon, identifier }
+  @precedence { "::", SymbolLiteral, Colon, Constant, identifier }
   @precedence { NumberedParameter, identifier }
   @precedence { OpAssign, PowOp, EqualOp, MatchOp, CompareOp, ShiftOp, AndOp, OrOp, ArithOp }
   @precedence { PowOp, "*" }

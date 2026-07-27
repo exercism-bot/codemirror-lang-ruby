@@ -39,14 +39,15 @@ older that is still written every day: heredocs of all four kinds, percent
 literals with any delimiter, singleton classes, operator methods, `begin`
 blocks with their rescue and ensure, and blocks in both spellings.
 
-Measured against 1445 Ruby files from Rosetta Code, 92.46% parse with no error
-node. Most of the rest is irb transcripts saved as Ruby, snippets that were cut
-off mid-string, and calls written without parentheses whose first argument is a
-plain name.
+Measured against 1445 Ruby files from Rosetta Code, 94.67% parse with no error
+node. Of the 77 that do not, roughly a third are irb transcripts, C or shell
+saved with a `.rb` name, and another handful are snippets that were cut off
+mid-string. What is left is mostly calls written without parentheses whose
+first argument is a plain name.
 
 ## What a tokenizer has to settle
 
-Almost all of Ruby can be written down as a grammar. Six things cannot, and
+Almost all of Ruby can be written down as a grammar. Seven things cannot, and
 they are the whole of `tokens.ts`.
 
 **A slash is a pattern or a division.** `a / b` divides and `a =~ /b/` matches,
@@ -73,6 +74,11 @@ starts on the next line, and one line may promise several. Rather than carry
 the promise from one token to the next, the body is read at the newline by
 looking back over the line that just ended, and then skipped like whitespace.
 
+**A colon is a hash key or a punctuation mark.** `a:` written against a name is
+a key, and the second colon of `A::B` says it is not. A regular token takes the
+longer match and reads `A::B` as the key `A:` followed by the symbol `:B`, so
+the second colon is looked at before the first is believed.
+
 **A percent literal chooses its own delimiter.** `%w[a b]`, `%i(x y)`, `%q{...}`
 and `%r|...|` are one form with the delimiter picked per use, and the bracketing
 ones nest.
@@ -83,7 +89,7 @@ string into pieces and the grammar parses what lies between them.
 
 ## What the tree does not say
 
-Two things are deliberately shallower than the language reference.
+Three things are deliberately shallower than the language reference.
 
 **A call without parentheses needs a distinctive first argument.** `puts "hi"`
 and `attr_reader :name` are read as calls, because a string and a symbol are
@@ -91,6 +97,10 @@ argument-shaped. `foo bar` is read as two names, because deciding otherwise
 would need to know whether `foo` is a method or a local variable, which is a
 question about the program rather than about the text. Both readings colour the
 same words the same way.
+
+**A colon written against a name is a hash key.** `a ? b:c` spells a ternary
+with the key `b:` in the middle of it, and this grammar reads the key. Ruby
+itself warns about that spelling; `a ? b : c` is read as the ternary it is.
 
 **Patterns are expressions.** `case x in {name: String}` holds a shape that only
 appears after `in`. Rather than carry a second grammar for patterns, the hash

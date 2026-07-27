@@ -96,7 +96,9 @@ export const rubyLanguage = LRLanguage.define({
         Identifier: t.variableName,
         "= SetterName/=": t.definitionOperator,
         OpAssign: t.updateOperator,
-        "ArithOp CompareOp EqualOp MatchOp BitOp ShiftOp AndOp OrOp PowOp UnaryOp RangeOp":
+        "ArithOp CompareOp EqualOp MatchOp BitOp ShiftOp AndOp OrOp PowOp UnaryOp":
+          t.operator,
+        "RangeOp EndlessRangeOp":
           t.operator,
         '+ - "*" "/" % < > "!" ~ ^ & | ?': t.operator,
         "-> =>": t.punctuation,
