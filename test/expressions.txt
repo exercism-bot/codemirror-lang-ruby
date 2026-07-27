@@ -1,0 +1,88 @@
+# A slash where a value is wanted opens a pattern and a slash after one divides
+
+matched = line =~ /a#{sep}b/i
+half = total / 2
+
+==>
+
+Program(ExpressionStatement(Assignment(Identifier,"=",BinaryExpression(Identifier,MatchOp,Regex(RegexStart,StringContent,Interpolation(InterpolationStart,ExpressionStatement(Identifier),"}"),StringContent,RegexEnd)))),ExpressionStatement(Assignment(Identifier,"=",BinaryExpression(Identifier,"/",Integer))))
+
+# A string is cut into pieces so the code inside it can be read
+
+puts "total: #{a + b} of #{total}\n"
+
+==>
+
+Program(ExpressionStatement(Identifier),ExpressionStatement(String(StringStart,StringContent,Interpolation(InterpolationStart,ExpressionStatement(BinaryExpression(Identifier,"+",Identifier)),"}"),StringContent,Interpolation(InterpolationStart,ExpressionStatement(Identifier),"}"),Escape,StringEnd)))
+
+# A percent literal picks its own delimiter and nests it
+
+words = %w[one two three]
+quoted = %q{a {nested} brace}
+
+==>
+
+Program(ExpressionStatement(Assignment(Identifier,"=",PercentLiteral)),ExpressionStatement(Assignment(Identifier,"=",PercentLiteral)))
+
+# A heredoc promises a body that arrives a line later
+
+sql = <<~SQL
+  select *
+  from users
+SQL
+run sql
+
+==>
+
+Program(ExpressionStatement(Assignment(Identifier,"=",Heredoc)),HeredocBody,ExpressionStatement(Identifier),ExpressionStatement(Identifier))
+
+# A symbol names a method, an operator or a variable
+
+names = [:name, :<=>, :$stdout]
+
+==>
+
+Program(ExpressionStatement(Assignment(Identifier,"=",ArrayLiteral("[",Symbol(SymbolLiteral),",",Symbol(SymbolLiteral),",",Symbol(SymbolLiteral),"]"))))
+
+# A parenthesis after a name opens an argument list and one after nothing groups
+
+total = sum(a, b) * (c + d)
+
+==>
+
+Program(ExpressionStatement(Assignment(Identifier,"=",BinaryExpression(MethodCall(Identifier,ArgumentList(ArgParen,Identifier,",",Identifier,")")),"*",ParenthesizedExpression("(",ExpressionStatement(BinaryExpression(Identifier,"+",Identifier)),")")))))
+
+# A call may take a hash without braces
+
+render :show, layout: false, status: 200
+
+==>
+
+Program(ExpressionStatement(MethodCall(Identifier,Symbol(SymbolLiteral),",",HashEntry(Label,Boolean(false)),",",HashEntry(Label,Integer))))
+
+# A lambda writes its parameters with or without brackets
+
+double = ->(n) { n * 2 }
+halve = -> n { n / 2 }
+
+==>
+
+Program(ExpressionStatement(Assignment(Identifier,"=",Lambda("->",ParameterList(ParamParen,ParameterName(Identifier),")"),BraceBlock(BlockBrace,ExpressionStatement(BinaryExpression(Identifier,"*",Integer)),"}")))),ExpressionStatement(Assignment(Identifier,"=",Lambda("->",ParameterName(Identifier),BraceBlock(BlockBrace,ExpressionStatement(BinaryExpression(Identifier,"/",Integer)),"}")))))
+
+# An index is not an array and a splat is not a product
+
+first = row[0]
+call(*args, &block)
+
+==>
+
+Program(ExpressionStatement(Assignment(Identifier,"=",IndexExpression(Identifier,"[",Integer,"]"))),ExpressionStatement(MethodCall(Identifier,ArgumentList(ArgParen,SplatExpression("*",Identifier),",",BlockPass("&",Identifier),")"))))
+
+# A ternary is not a symbol
+
+label = ready ? :yes : :no
+
+==>
+
+Program(ExpressionStatement(Assignment(Identifier,"=",TernaryExpression(Identifier,"?",Symbol(SymbolLiteral),Colon,Symbol(SymbolLiteral)))))
+

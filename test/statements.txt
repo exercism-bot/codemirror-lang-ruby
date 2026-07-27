@@ -1,0 +1,102 @@
+# A brace after a call is a block and a brace after nothing is a hash
+
+items.each { |item| puts item }
+
+==>
+
+Program(ExpressionStatement(MethodCall(MemberExpression(Identifier,".",Identifier),BlockArgument(BraceBlock(BlockBrace,BlockParameters("|",ParameterName(Identifier),"|"),ExpressionStatement(Identifier),ExpressionStatement(Identifier),"}")))))
+
+# A do block reads the same way
+
+items.each do |item|
+  puts item
+end
+
+==>
+
+Program(ExpressionStatement(MethodCall(MemberExpression(Identifier,".",Identifier),BlockArgument(DoBlock(do,BlockParameters("|",ParameterName(Identifier),"|"),BodyWithRescue(ExpressionStatement(Identifier),ExpressionStatement(Identifier)),end)))))
+
+# A loop may spell its body opener and still not take a block
+
+while ready do
+  work
+end
+
+==>
+
+Program(WhileStatement(while,Identifier,LoopDo,Body(ExpressionStatement(Identifier)),end))
+
+# A word that trails an expression modifies it
+
+puts value if ready
+
+==>
+
+Program(ExpressionStatement(Identifier),ExpressionStatement(Identifier,ModIf,Identifier))
+
+# The same word at the start of a line opens a statement
+
+value = 1
+if ready
+  puts value
+end
+
+==>
+
+Program(ExpressionStatement(Assignment(Identifier,"=",Integer)),ExpressionStatement(IfStatement(if,Identifier,Body(ExpressionStatement(Identifier),ExpressionStatement(Identifier)),end)))
+
+# A rescue on its own line opens a clause and one that trails catches an expression
+
+begin
+  risky
+rescue ArgumentError => e
+  warn e
+ensure
+  close
+end
+
+==>
+
+Program(ExpressionStatement(BeginStatement(begin,BodyWithRescue(ExpressionStatement(Identifier),RescueClause(RescueWord,Constant,RescueBinding("=>",Identifier),Body(ExpressionStatement(Identifier),ExpressionStatement(Identifier))),EnsureClause(ensure,Body(ExpressionStatement(Identifier)))),end)))
+
+# A case matches values, and a case with no subject is a chain of conditions
+
+case value
+when 1, 2 then :small
+when Integer
+  :number
+else
+  :other
+end
+
+==>
+
+Program(ExpressionStatement(CaseStatement(case,Identifier,WhenClause(when,Integer,",",Integer,then,Body(ExpressionStatement(Symbol(SymbolLiteral)))),WhenClause(when,Constant,Body(ExpressionStatement(Symbol(SymbolLiteral)))),ElseClause(else,Body(ExpressionStatement(Symbol(SymbolLiteral)))),end)))
+
+# A pattern match reads shapes
+
+case config
+in {name: String}
+  :named
+end
+
+==>
+
+Program(ExpressionStatement(CaseStatement(case,Identifier,InClause(in,HashLiteral("{",HashEntry(Label,Constant),"}"),Body(ExpressionStatement(Symbol(SymbolLiteral)))),end)))
+
+# A class holds methods and a singleton method names its owner
+
+class Point < Struct
+  def initialize(x)
+    @x = x
+  end
+
+  def self.origin
+    new(0)
+  end
+end
+
+==>
+
+Program(ClassDefinition(class,Constant,Superclass("<",Constant),BodyWithRescue(MethodDefinition(def,MethodName(Identifier),ParameterList(ParamParen,ParameterName(Identifier),")"),BodyWithRescue(ExpressionStatement(Assignment(InstanceVariable,"=",Identifier))),end),SingletonMethodDefinition(def,self,".",MethodName(Identifier),BodyWithRescue(ExpressionStatement(MethodCall(Identifier,ArgumentList(ArgParen,Integer,")")))),end)),end))
+

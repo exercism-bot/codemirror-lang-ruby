@@ -1,0 +1,535 @@
+// Ruby grammar for the Lezer parser system.
+//
+// Written against Ruby 3.3: pattern matching, endless methods, hash shorthand,
+// rightward assignment, and everything older that is still written every day.
+//
+// Ruby's lexer is the hard half of Ruby. Six things cannot be written down as
+// a grammar, and they are the whole of tokens.ts.
+//
+// **A slash is a regular expression or a division.** `a / b` divides and
+// `a =~ /b/` matches, and the same two characters open both. The parser knows
+// where a value is wanted, so it is asked.
+//
+// **A brace is a block or a hash.** `each { |x| }` passes a block and
+// `{a: 1}` is a value. Ruby decides by what stands in front of the brace, and
+// so does the tokenizer. The two parentheses and the two `do`s go the same way.
+//
+// **A newline ends a statement.** `x = 1` then `if y` on the next line is two
+// statements; `x = 1 if y` on one line is one. `rescue` splits the same way,
+// and so does the point where a parenthesis-free argument list runs out. This
+// grammar skips newlines like any other space, so every one of those decisions
+// is made by looking at where the line began.
+//
+// **A heredoc's body is nowhere near its name.** `<<~SQL` promises a body that
+// starts on the next line, and a line may promise more than one. The body is
+// read at the newline by looking back at the line that just ended, and it is
+// skipped like whitespace, so the promise itself is the token that carries the
+// string.
+//
+// **A percent literal chooses its own delimiter.** `%w[a b]`, `%i(x y)`,
+// `%q{...}` and `%r|...|` are all one form with a delimiter picked per use, and
+// bracketing delimiters nest.
+//
+// **A string holds code.** `"total: #{a + b}"` is a string with an expression
+// inside it, and that expression may hold another string.
+//
+// One decision about the tree is worth saying out loud. A call written without
+// parentheses is only read as a call when its first argument stands on the same
+// line and is something that could not begin a statement of its own: a string,
+// a symbol, a number, a regular expression, a constant, or a variable with a
+// sigil. `puts "hi"` and `attr_reader :name` are calls; `foo bar` is two names,
+// and this grammar reads it as two. Nothing is lost by that but the shape of
+// the tree, since either reading colours the same words the same way.
+
+@precedence {
+  member @left,
+  call,
+  index,
+  unary,
+  pow @right,
+  mul @left,
+  add @left,
+  prefix,
+  shift @left,
+  band @left,
+  bor @left,
+  cmp @left,
+  equal @left,
+  and @left,
+  or @left,
+  range @left,
+  ternary @right,
+  rescueMod @left,
+  assign @right,
+  notWord,
+  andWord @left,
+  orWord @left,
+  patternAlt @left,
+  rocket,
+  command,
+  block,
+  modifier,
+  statement
+}
+
+@top Program { statement* }
+
+@skip { space | LineComment | BlockComment | HeredocBody | LineContinuation | EndMarker }
+
+// ── Statements ────────────────────────────────────────────────────────────────
+
+statement {
+  MethodDefinition |
+  SingletonMethodDefinition |
+  ClassDefinition |
+  SingletonClassDefinition |
+  ModuleDefinition |
+  WhileStatement |
+  UntilStatement |
+  ForStatement |
+  AliasStatement |
+  UndefStatement |
+  ExpressionStatement |
+  ";"
+}
+
+ExpressionStatement { expressionList modifierClause* }
+
+expressionList { (SplatExpression | expression) ("," (SplatExpression | expression))* }
+
+modifierClause {
+  !modifier (ModIf | ModUnless | ModWhile | ModUntil) expression
+}
+
+Body { statement* }
+
+BodyWithRescue { statement* RescueClause* ElseClause? EnsureClause? }
+
+IfStatement { kw<"if"> expression kw<"then">? Body ElsifClause* ElseClause? kw<"end"> }
+
+ElsifClause { kw<"elsif"> expression kw<"then">? Body }
+
+ElseClause { kw<"else"> Body }
+
+UnlessStatement { kw<"unless"> expression kw<"then">? Body ElseClause? kw<"end"> }
+
+WhileStatement { kw<"while"> expression LoopDo? Body kw<"end"> }
+
+UntilStatement { kw<"until"> expression LoopDo? Body kw<"end"> }
+
+ForStatement { kw<"for"> expressionList kw<"in"> expression LoopDo? Body kw<"end"> }
+
+CaseStatement {
+  kw<"case"> expression? (WhenClause+ | InClause+) ElseClause? kw<"end">
+}
+
+WhenClause { kw<"when"> expressionList kw<"then">? Body }
+
+InClause { kw<"in"> pattern kw<"then">? Body }
+
+BeginStatement { kw<"begin"> BodyWithRescue kw<"end"> }
+
+RescueClause {
+  RescueWord (!statement expressionList)? (!statement RescueBinding)? kw<"then">? Body
+}
+
+RescueBinding { "=>" expression }
+
+EnsureClause { kw<"ensure"> Body }
+
+AliasStatement { kw<"alias"> methodNameOrSymbol methodNameOrSymbol }
+
+UndefStatement { kw<"undef"> methodNameOrSymbol ("," methodNameOrSymbol)* }
+
+methodNameOrSymbol { Symbol | MethodName }
+
+// ── Definitions ───────────────────────────────────────────────────────────────
+
+MethodDefinition {
+  kw<"def"> MethodName (!call ParameterList)? BodyWithRescue kw<"end"> |
+  kw<"def"> MethodName (!call ParameterList)? "=" expression
+}
+
+SingletonMethodDefinition {
+  kw<"def"> singletonTarget "." MethodName
+  (!call ParameterList)? BodyWithRescue kw<"end">
+}
+
+singletonTarget { kw<"self"> | Constant | Identifier | InstanceVariable }
+
+MethodName { callName | SetterName | operatorMethodName }
+
+callName { Identifier | Constant | keywordName }
+
+operatorMethodName {
+  ArithOp | CompareOp | EqualOp | BitOp | ShiftOp | MatchOp | PowOp | UnaryOp |
+  IndexName | "!" | "<" | ">" | "&" | "|" | "^" | "*" | "%" | "/" | "+" | "-"
+}
+
+IndexName { "[" "]" (!member "=")? }
+
+// A parameter list written without parentheses ends at the end of the line,
+// and this grammar does not read newlines. See the note at the top.
+ParameterList { ParamParen (parameter ("," parameter)*)? ","? ")" }
+
+parameter {
+  BlockParameter | SplatParameter | DoubleSplatParameter | KeywordParameter |
+  OptionalParameter | DestructuredParameter | ParameterName
+}
+
+ParameterName { Identifier }
+
+OptionalParameter { ParameterName "=" expression }
+
+KeywordParameter { Label expression? }
+
+SplatParameter { "*" ParameterName? }
+
+DoubleSplatParameter { "**" (ParameterName | kw<"nil">)? }
+
+BlockParameter { "&" ParameterName? }
+
+DestructuredParameter { ParamParen parameter ("," parameter)* ")" }
+
+ClassDefinition {
+  kw<"class"> constantPath Superclass? BodyWithRescue kw<"end">
+}
+
+Superclass { "<" expression }
+
+SingletonClassDefinition { kw<"class"> ShiftOp expression BodyWithRescue kw<"end"> }
+
+ModuleDefinition { kw<"module"> constantPath BodyWithRescue kw<"end"> }
+
+constantPath { Constant | constantPath "::" Constant | kw<"self"> }
+
+// ── Patterns ──────────────────────────────────────────────────────────────────
+
+// `case ... in` matches a shape rather than a value. Most of a pattern reads as
+// an expression already, so what is written here is only the part that does
+// not: the array and hash shapes, the binding, and the alternatives.
+pattern {
+  patternAlternative | patternBinding | patternPrimary
+}
+
+patternAlternative { pattern !patternAlt "|" pattern }
+
+patternBinding { patternPrimary "=>" Identifier }
+
+patternPrimary { PinnedVariable | expression }
+
+PinnedVariable { "^" (Identifier | InstanceVariable | GlobalVariable | ClassVariable) }
+
+// ── Expressions ───────────────────────────────────────────────────────────────
+
+expression {
+  Identifier |
+  Constant |
+  InstanceVariable |
+  ClassVariable |
+  GlobalVariable |
+  NumberedParameter |
+  Integer |
+  Float |
+  String |
+  PercentLiteral |
+  Symbol |
+  Regex |
+  Heredoc |
+  CharLiteral |
+  ArrayLiteral |
+  HashLiteral |
+  Boolean |
+  Nil |
+  SelfExpression |
+  SuperExpression |
+  IfStatement |
+  UnlessStatement |
+  CaseStatement |
+  BeginStatement |
+  SpecialConstant |
+  ParenthesizedExpression |
+  MethodCall |
+  IndexExpression |
+  MemberExpression |
+  ScopeExpression |
+  Assignment |
+  OperatorAssignment |
+  BinaryExpression |
+  UnaryExpression |
+  NotExpression |
+  RangeExpression |
+  TernaryExpression |
+  RescueModifier |
+  Lambda |
+  BlockExpression |
+  YieldExpression |
+  ReturnStatement |
+  BreakStatement |
+  NextStatement |
+  RedoStatement |
+  RetryStatement |
+  DefinedExpression
+}
+
+SelfExpression { kw<"self"> }
+
+SuperExpression { kw<"super"> (!statement (ArgumentList | commandArguments))? }
+
+Boolean { kw<"true"> | kw<"false"> }
+
+Nil { kw<"nil"> }
+
+SpecialConstant { kw<"__FILE__"> | kw<"__LINE__"> | kw<"__dir__"> | kw<"__method__"> }
+
+ParenthesizedExpression { "(" statement* ")" }
+
+ArrayLiteral { "[" (argument ("," argument)*)? ","? "]" }
+
+HashLiteral { "{" (hashEntry ("," hashEntry)*)? ","? "}" }
+
+hashEntry { HashEntry | ShorthandEntry | DoubleSplat }
+
+ShorthandEntry { Label }
+
+HashEntry { Label expression | expression !rocket "=>" expression }
+
+DoubleSplat { "**" expression }
+
+MemberExpression { expression !member ("." | "&.") (callName | operatorMethodName) }
+
+ScopeExpression { expression !member "::" callName }
+
+MethodCall {
+  expression !call ArgumentList BlockArgument? |
+  MemberExpression !command commandArguments BlockArgument? |
+  expression !call ("." | "&.") ArgumentList BlockArgument? |
+  expression !block BlockArgument |
+  (Identifier | Constant) !command commandArguments BlockArgument? |
+  (Identifier | Constant) !command BlockArgument
+}
+
+ArgumentList { ArgParen (argument ("," argument)*)? ","? ")" }
+
+argument { HashEntry | DoubleSplat | SplatExpression | BlockPass | BeginlessRange | expression }
+
+BeginlessRange { RangeOp expression }
+
+// A call written without parentheses is only a call when its first argument
+// could not have been a statement of its own. See the note at the top.
+commandArguments { sameLine (CommandHashEntry | commandFirst) (!command "," argument)* }
+
+CommandHashEntry { commandFirst !command "=>" expression }
+
+commandFirst {
+  !command (String | PercentLiteral | Symbol | Regex | Heredoc | Integer | Float |
+            CharLiteral | Constant | InstanceVariable | ClassVariable | GlobalVariable |
+            Boolean | Nil)
+}
+
+IndexExpression { expression !index "[" (argument ("," argument)*)? ","? "]" }
+
+BlockArgument { !block (BraceBlock | DoBlock) }
+
+BraceBlock { BlockBrace BlockParameters? statement* "}" }
+
+DoBlock { kw<"do"> BlockParameters? BodyWithRescue kw<"end"> }
+
+BlockParameters { "|" (parameter ("," parameter)*)? ","? ("," ShiftOp ParameterName)? "|" }
+
+Lambda { "->" (ParameterList | bareParameter ("," bareParameter)*)? (BraceBlock | DoBlock) }
+
+bareParameter {
+  BlockParameter | SplatParameter | DoubleSplatParameter | KeywordParameter |
+  OptionalParameter | ParameterName
+}
+
+BlockExpression { kw<"proc"> BlockArgument }
+
+YieldExpression { kw<"yield"> (!statement (ArgumentList | commandArguments))? }
+
+ReturnStatement { kw<"return"> (!statement expression)? }
+
+BreakStatement { kw<"break"> (!statement expression)? }
+
+NextStatement { kw<"next"> (!statement expression)? }
+
+RedoStatement { kw<"redo"> }
+
+RetryStatement { kw<"retry"> }
+
+DefinedExpression { kw<"defined?"> expression }
+
+SplatExpression { "*" !unary expression }
+
+BlockPass { "&" !unary expression }
+
+Assignment { expression !assign "=" (SplatExpression | expression) }
+
+OperatorAssignment { expression !assign OpAssign expression }
+
+BinaryExpression {
+  expression !pow PowOp expression |
+  expression !mul ("*" | "/" | "%") expression |
+  expression !add (ArithOp | "+" | "-") expression |
+  expression !shift ShiftOp expression |
+  expression !band ("&" | AndOp) expression |
+  expression !bor ("|" | "^" | OrOp) expression |
+  expression !cmp (CompareOp | "<" | ">") expression |
+  expression !equal (EqualOp | MatchOp) expression |
+  expression !andWord kw<"and"> expression |
+  expression !orWord kw<"or"> expression
+}
+
+UnaryExpression { !prefix (UnaryOp | BitOp | "-" | "+" | "!" | "~") expression }
+
+NotExpression { !notWord kw<"not"> expression }
+
+RangeExpression {
+  expression !range RangeOp expression |
+  expression !range RangeOp
+}
+
+TernaryExpression { expression !ternary "?" expression Colon expression }
+
+RescueModifier { expression !rescueMod kw<"rescue"> expression }
+
+// ── Tokens ────────────────────────────────────────────────────────────────────
+
+@skip {} {
+  String {
+    StringStart (StringContent | Escape | Interpolation)* StringEnd
+  }
+  Regex {
+    RegexStart (StringContent | Escape | Interpolation)* RegexEnd
+  }
+  QuotedSymbol {
+    SymbolStart (StringContent | Escape | Interpolation)* StringEnd
+  }
+}
+
+Interpolation { InterpolationStart statement* "}" }
+
+Symbol { SymbolLiteral | QuotedSymbol }
+
+kw<term> { @specialize[@name={term}]<identifier, term> }
+
+keywordName {
+  kw<"if"> | kw<"unless"> | kw<"while"> | kw<"until"> | kw<"for"> | kw<"in"> |
+  kw<"do"> | kw<"then"> | kw<"else"> | kw<"elsif"> | kw<"end"> | kw<"case"> |
+  kw<"when"> | kw<"begin"> | kw<"rescue"> | kw<"ensure"> | kw<"class"> |
+  kw<"module"> | kw<"def"> | kw<"self"> | kw<"nil"> | kw<"true"> | kw<"false"> |
+  kw<"and"> | kw<"or"> | kw<"not"> | kw<"return"> | kw<"yield"> | kw<"super"> |
+  kw<"alias"> | kw<"undef"> | kw<"defined?"> | kw<"break"> | kw<"next"> |
+  kw<"redo"> | kw<"retry"> | kw<"proc">
+}
+
+@external tokens comments from "./tokens" { LineComment, BlockComment, EndMarker }
+
+@external tokens heredocs from "./tokens" { Heredoc, HeredocBody }
+
+@external tokens strings from "./tokens" {
+  StringStart,
+  StringContent,
+  StringEnd,
+  Escape,
+  InterpolationStart,
+  SymbolStart,
+  PercentLiteral
+}
+
+@external tokens regexes from "./tokens" { RegexStart, RegexEnd }
+
+@external tokens contextual from "./tokens" {
+  BlockBrace, ParamParen, ArgParen, LoopDo, RescueWord, SetterName,
+  ModIf, ModUnless, ModWhile, ModUntil
+}
+
+@external tokens lineMarks from "./tokens" { sameLine }
+
+@tokens {
+  space { $[ \t\r\n]+ }
+
+  LineContinuation { "\\\n" }
+
+  identifierStart { $[a-zA-Z_\u{80}-\u{10ffff}] }
+
+  identifierChar { identifierStart | $[0-9] }
+
+  identifier { $[a-z_\u{80}-\u{10ffff}] identifierChar* $[?!]? }
+
+  Constant { $[A-Z] identifierChar* }
+
+  InstanceVariable { "@" identifierChar+ }
+
+  ClassVariable { "@@" identifierChar+ }
+
+  GlobalVariable { "$" (identifierChar+ | $[!@&`'+~=/\\,;.<>_*$?:"0-9]) }
+
+  NumberedParameter { "_" $[1-9] }
+
+  Label { (identifier | Constant) ":" }
+
+  SymbolLiteral {
+    ":" (identifier | Constant | "[]" "="? | "<=>" | "===" | "==" | "=~" | "!~" |
+         "!" "="? | "<<" | ">>" | "<=" | ">=" | "<" | ">" | "+" "@"? | "-" "@"? |
+         "**" | "*" | "/" | "%" | "&" | "|" | "^" | "~" |
+         "@" identifierChar+ | "@@" identifierChar+ | "$" identifierChar+)
+  }
+
+  Integer {
+    "0" $[xX] $[0-9a-fA-F_]+ |
+    "0" $[bB] $[01_]+ |
+    "0" $[oO]? $[0-7_]+ |
+    ("0" $[dD] $[0-9_]+ |
+     $[0-9] $[0-9_]*) $[ri]?
+  }
+
+  Float {
+    $[0-9] $[0-9_]* ("." $[0-9] $[0-9_]*)? $[eE] $[+\-]? $[0-9_]+ $[ri]? |
+    $[0-9] $[0-9_]* "." $[0-9] $[0-9_]* $[ri]?
+  }
+
+  CharLiteral { "?" (identifierChar | "\\" ![\n] | $[.,;:!+\-*/%<>=&|^~@#$\[\]{}()'"]) }
+
+  PowOp { "**" }
+  OpAssign {
+    "+=" | "-=" | "*=" | "/=" | "%=" | "**=" | "||=" | "&&=" | "|=" | "&=" |
+    "^=" | "<<=" | ">>="
+  }
+  EqualOp { "==" | "===" | "!=" | "<=>" }
+  MatchOp { "=~" | "!~" }
+  CompareOp { "<=" | ">=" }
+  ShiftOp { "<<" | ">>" }
+  AndOp { "&&" }
+  OrOp { "||" }
+  RangeOp { "..." | ".." }
+  ArithOp { "+@" | "-@" }
+  UnaryOp { "!" }
+  BitOp { "~" }
+  Colon { ":" }
+
+  "->" "=>" "&." "::" "." "," ";" "(" ")" "[" "]" "{" "}" "|" "^" "&" "*" "/" "%"
+  "+" "-" "<" ">" "=" "?" "!" "~"
+
+  @precedence { Float, Integer, RangeOp, "." }
+  @precedence { ClassVariable, InstanceVariable }
+  @precedence { "::", Constant, Label, SymbolLiteral, Colon, identifier }
+  @precedence { NumberedParameter, identifier }
+  @precedence { OpAssign, PowOp, EqualOp, MatchOp, CompareOp, ShiftOp, AndOp, OrOp, ArithOp }
+  @precedence { PowOp, "*" }
+  @precedence { ShiftOp, "<", ">" }
+  @precedence { CompareOp, "<", ">" }
+  @precedence { EqualOp, "=" }
+  @precedence { AndOp, "&" }
+  @precedence { OrOp, "|" }
+  @precedence { "&.", "&" }
+  @precedence { "=>", "=" }
+  @precedence { CharLiteral, "?" }
+  @precedence { UnaryOp, "!" }
+  @precedence { BitOp, "~" }
+}
+
+Identifier { identifier }
+
+@detectDelim
