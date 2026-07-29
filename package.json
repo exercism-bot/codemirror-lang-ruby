@@ -1,6 +1,6 @@
 {
   "name": "@codincod/codemirror-lang-ruby",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Ruby language support for the CodeMirror code editor",
   "keywords": [
     "editor",
