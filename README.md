@@ -6,6 +6,9 @@ This package implements Ruby language support for the
 [CodeMirror](https://codemirror.net/) code editor, using a
 [Lezer](https://lezer.codemirror.net/) grammar written for this package.
 
+Written in part for [CodinCod](https://codincod.com/), a competitive coding
+platform, where it colours the editor people solve puzzles in.
+
 This code is released under an
 [MIT license](https://codeberg.org/reeven/codemirror-lang-ruby/src/branch/master/LICENSE).
 
