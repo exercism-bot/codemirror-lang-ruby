@@ -299,7 +299,16 @@ hashEntry { HashEntry | ShorthandEntry | DoubleSplat }
 
 ShorthandEntry { Label }
 
-HashEntry { Label expression | expression !rocket "=>" expression }
+// A key may be a quoted string, which is how a key with a colon or a dash in
+// it is written: `'xmlns:xlink': href`. The colon has to touch the closing
+// quote, which is Ruby's own rule and the only thing telling this from the
+// middle of a ternary. A string in single quotes is a PercentLiteral here,
+// since nothing in it is expanded.
+HashEntry {
+  Label expression |
+  (String | PercentLiteral) LabelColon expression |
+  expression !rocket "=>" expression
+}
 
 DoubleSplat { "**" expression }
 
@@ -321,7 +330,13 @@ MethodCall {
   (Identifier | Constant) !command BlockArgument
 }
 
-ArgumentList { ArgParen (argument ("," argument)*)? ","? ")" }
+ArgumentList { ArgParen (parenArgument ("," parenArgument)*)? ","? ")" }
+
+// `foo(bar:)` passes whatever `bar` holds under the name it already has. Only
+// a list in parentheses may hold one. Written without them the same `bar:`
+// would as easily be a key whose value is on the next line, and the shorthand
+// would take every heredoc opened at the end of a line away from its own key.
+parenArgument { ShorthandEntry | argument }
 
 argument { HashEntry | DoubleSplat | SplatExpression | BlockPass | BeginlessRange | expression }
 
@@ -461,7 +476,7 @@ keywordName {
 
 @external tokens lineMarks from "./tokens" { sameLine }
 
-@external tokens scopes from "./tokens" { TopScope[@name="::"] }
+@external tokens scopes from "./tokens" { TopScope[@name="::"], LabelColon[@name=Label] }
 
 @tokens {
   space { $[ \t\r\n]+ }

@@ -30,6 +30,7 @@ import {
   ModWhile,
   ModUntil,
   ModRescue,
+  LabelColon,
   ScopeOp,
   TopScope
 } from "./parser.terms.js"
@@ -457,10 +458,20 @@ export const lineMarks = new ExternalTokenizer(
 /// question rather than the text's: where the ordinary `::` may be shifted it
 /// is the one meant, and after `class X <`, an `=` or a `(` it may not be.
 export const scopes = new ExternalTokenizer((input: InputStream, stack: Stack) => {
-  if (input.next != Ch.Colon || input.peek(1) != Ch.Colon) return
-  if (!stack.canShift(TopScope) || stack.canShift(ScopeOp)) return
-  input.advance(2)
-  input.acceptToken(TopScope)
+  if (input.next != Ch.Colon) return
+  if (input.peek(1) == Ch.Colon) {
+    if (!stack.canShift(TopScope) || stack.canShift(ScopeOp)) return
+    input.advance(2)
+    return input.acceptToken(TopScope)
+  }
+  // A hash key written as a string ends in a quote, and the colon that makes
+  // it a key is written against that quote. With a space in front of it the
+  // same colon is the middle of a ternary, which is Ruby's rule as well.
+  const before = input.peek(-1)
+  if (before != Ch.Quote && before != Ch.Apostrophe) return
+  if (!stack.canShift(LabelColon)) return
+  input.advance()
+  input.acceptToken(LabelColon)
 })
 
 /// `{` opens a block after a call and a hash everywhere else. The parser knows

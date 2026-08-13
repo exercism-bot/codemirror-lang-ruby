@@ -94,3 +94,27 @@ client = ::Redis.new
 ==>
 
 Program(ExpressionStatement(Assignment(Identifier,"=",MemberExpression(ScopeExpression("::",Constant),".",Identifier))))
+
+# A hash key written as a string, for a name a symbol cannot hold
+
+s.use('xlink:href': url, "data-#{n}": 1)
+
+==>
+
+Program(ExpressionStatement(MethodCall(MemberExpression(Identifier,".",Identifier),ArgumentList(ArgParen,HashEntry(PercentLiteral,Label,Identifier),",",HashEntry(String(StringStart,StringContent,Interpolation(InterpolationStart,ExpressionStatement(Identifier),"}"),StringEnd),Label,Integer),")"))))
+
+# The same colon with a space in front of it is still the middle of a ternary
+
+x = cond ? "a" : b
+
+==>
+
+Program(ExpressionStatement(Assignment(Identifier,"=",TernaryExpression(Identifier,"?",String(StringStart,StringContent,StringEnd),TernaryColon,Identifier))))
+
+# An argument passed under the name it already has
+
+set(service_name:, enabled: true)
+
+==>
+
+Program(ExpressionStatement(MethodCall(Identifier,ArgumentList(ArgParen,ShorthandEntry(Label),",",HashEntry(Label,Boolean(true)),")"))))
