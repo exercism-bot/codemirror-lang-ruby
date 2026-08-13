@@ -29,7 +29,9 @@ import {
   ModUnless,
   ModWhile,
   ModUntil,
-  ModRescue
+  ModRescue,
+  ScopeOp,
+  TopScope
 } from "./parser.terms.js"
 
 const enum Ch {
@@ -448,6 +450,18 @@ export const lineMarks = new ExternalTokenizer(
   },
   {extend: true}
 )
+
+/// `A::B` reaches into a constant and `::B` starts again at the top of the
+/// tree, and the two are the same two characters. What tells them apart is
+/// whether anything is waiting to be reached into, which is the parser's
+/// question rather than the text's: where the ordinary `::` may be shifted it
+/// is the one meant, and after `class X <`, an `=` or a `(` it may not be.
+export const scopes = new ExternalTokenizer((input: InputStream, stack: Stack) => {
+  if (input.next != Ch.Colon || input.peek(1) != Ch.Colon) return
+  if (!stack.canShift(TopScope) || stack.canShift(ScopeOp)) return
+  input.advance(2)
+  input.acceptToken(TopScope)
+})
 
 /// `{` opens a block after a call and a hash everywhere else. The parser knows
 /// where a block may stand, so it is asked, and the answer decides which token

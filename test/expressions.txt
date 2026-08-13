@@ -86,3 +86,11 @@ label = ready ? :yes : :no
 
 Program(ExpressionStatement(Assignment(Identifier,"=",TernaryExpression(Identifier,"?",Symbol(SymbolLiteral),TernaryColon,Symbol(SymbolLiteral)))))
 
+
+# A path from the top of the tree rather than from what stands to its left
+
+client = ::Redis.new
+
+==>
+
+Program(ExpressionStatement(Assignment(Identifier,"=",MemberExpression(ScopeExpression("::",Constant),".",Identifier))))

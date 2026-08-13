@@ -67,3 +67,12 @@ undef :old_name
 
 Program(AliasStatement(alias,MethodName(Identifier),MethodName(Identifier)),UndefStatement(undef,Symbol(SymbolLiteral)))
 
+
+# A superclass named from the top of the tree
+
+class Railtie < ::Rails::Railtie
+end
+
+==>
+
+Program(ClassDefinition(class,Constant,Superclass("<",ScopeExpression(ScopeExpression("::",Constant),"::",Constant)),BodyWithRescue,end))

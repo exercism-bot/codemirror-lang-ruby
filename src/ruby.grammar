@@ -208,7 +208,7 @@ SingletonClassDefinition { kw<"class"> ShiftOp expression BodyWithRescue kw<"end
 
 ModuleDefinition { kw<"module"> constantPath BodyWithRescue kw<"end"> }
 
-constantPath { Constant | constantPath "::" Constant | kw<"self"> }
+constantPath { Constant | constantPath ScopeOp Constant | TopScope Constant | kw<"self"> }
 
 // ── Patterns ──────────────────────────────────────────────────────────────────
 
@@ -305,7 +305,12 @@ DoubleSplat { "**" expression }
 
 MemberExpression { expression !member ("." | "&.") (callName | operatorMethodName) }
 
-ScopeExpression { expression !member "::" callName }
+// The second form is a path from the top of the tree rather than from what
+// stands to the left of it: `::Rails::Railtie` names the class the application
+// defined even where the class being written has one of its own. Which of the
+// two a `::` opens is a question about what came before it, and tokens.ts asks
+// the parser.
+ScopeExpression { expression !member ScopeOp callName | TopScope Constant }
 
 MethodCall {
   expression !call ArgumentList BlockArgument? |
@@ -456,6 +461,8 @@ keywordName {
 
 @external tokens lineMarks from "./tokens" { sameLine }
 
+@external tokens scopes from "./tokens" { TopScope[@name="::"] }
+
 @tokens {
   space { $[ \t\r\n]+ }
 
@@ -511,15 +518,17 @@ keywordName {
   AndOp { "&&" }
   OrOp { "||" }
   RangeOp { "..." | ".." }
+
+  ScopeOp[@name="::"] { "::" }
   UnaryOp { "!" }
   BitOp { "~" }
 
-  "->" "=>" "&." "::" "." "," ";" "(" ")" "[" "]" "{" "}" "|" "^" "&" "*" "/" "%"
+  "->" "=>" "&." "." "," ";" "(" ")" "[" "]" "{" "}" "|" "^" "&" "*" "/" "%"
   "+" "-" "<" ">" "=" "?" "!" "~" "@"
 
   @precedence { Float, Integer, RangeOp, "." }
   @precedence { ClassVariable, InstanceVariable, "@" }
-  @precedence { "::", SymbolLiteral, Constant, identifier }
+  @precedence { ScopeOp, SymbolLiteral, Constant, identifier }
   @precedence { NumberedParameter, identifier }
   @precedence { OpAssign, PowOp, EqualOp, MatchOp, CompareOp, ShiftOp, AndOp, OrOp }
   @precedence { PowOp, "*" }
