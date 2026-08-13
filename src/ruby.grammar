@@ -149,9 +149,14 @@ methodNameOrSymbol { Symbol | MethodName }
 // ── Definitions ───────────────────────────────────────────────────────────────
 
 MethodDefinition {
-  kw<"def"> MethodName (!call ParameterList)? BodyWithRescue kw<"end"> |
+  kw<"def"> MethodName (!call ParameterList | BareParameterList)? BodyWithRescue kw<"end"> |
   kw<"def"> MethodName (!call ParameterList)? "=" expression
 }
+
+// Parameters written without parentheses, which end where the line does. The
+// zero-width mark says the first one stands on the line the `def` opened; a
+// body starts on the next one, so the two never look alike.
+BareParameterList[@name=ParameterList] { sameLine parameter ("," parameter)* }
 
 SingletonMethodDefinition {
   kw<"def"> singletonTarget "." MethodName
@@ -188,13 +193,13 @@ ParameterName { Identifier }
 
 OptionalParameter { ParameterName "=" expression }
 
-KeywordParameter { Label expression? }
+KeywordParameter { Label (!call expression)? }
 
-SplatParameter { "*" ParameterName? }
+SplatParameter { "*" (!call ParameterName)? }
 
-DoubleSplatParameter { "**" (ParameterName | kw<"nil">)? }
+DoubleSplatParameter { "**" (!call (ParameterName | kw<"nil">))? }
 
-BlockParameter { "&" ParameterName? }
+BlockParameter { "&" (!call ParameterName)? }
 
 DestructuredParameter { ParamParen parameter ("," parameter)* ")" }
 

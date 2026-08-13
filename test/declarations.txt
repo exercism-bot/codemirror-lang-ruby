@@ -76,3 +76,23 @@ end
 ==>
 
 Program(ClassDefinition(class,Constant,Superclass("<",ScopeExpression(ScopeExpression("::",Constant),"::",Constant)),BodyWithRescue,end))
+
+# Parameters written without parentheses, which end where the line does
+
+def proceed point, *args, &block
+  point
+end
+
+==>
+
+Program(MethodDefinition(def,MethodName(Identifier),ParameterList(ParameterName(Identifier),",",SplatParameter("*",ParameterName(Identifier)),",",BlockParameter("&",ParameterName(Identifier))),BodyWithRescue(ExpressionStatement(Identifier)),end))
+
+# A body on the next line is a body, not a parameter
+
+def proceed
+  point
+end
+
+==>
+
+Program(MethodDefinition(def,MethodName(Identifier),BodyWithRescue(ExpressionStatement(Identifier)),end))
