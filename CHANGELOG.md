@@ -1,3 +1,31 @@
+## 0.2.0 (unreleased)
+
+### New features
+
+Five things ordinary published Ruby does that this grammar could not read,
+found by parsing 12000 files of gems rather than the Rosetta Code corpus the
+first release was written on. That corpus went from 88.46% to 95.19% clean.
+
+A constant may be named from the top of the tree. `class X < ::Rails::Railtie`
+names the class the application defined even where the one being written has a
+Railtie of its own. Which of the two a `::` opens is a question about what came
+before it, so tokens.ts asks the parser: where the ordinary `::` may be shifted
+it is the one meant. tree-sitter-ruby settles the same question by requiring the
+ordinary one to touch the name in front of it.
+
+A hash key may be a quoted string. `'xmlns:xlink': href` is how a key with a
+colon in it is written, and the colon has to touch the closing quote; with a
+space in front of it the same colon is the middle of a ternary. A parenthesised
+argument list also takes `foo(bar:)`, which passes what `bar` holds under the
+name it has.
+
+A brace that opens a line opens a hash. A block belongs to the call it is
+written against and a call ends at the end of its line, so `{ ok: true }` on a
+line of its own is the value a method hands back.
+
+A method may take its parameters without parentheses: `def proceed point,
+*args, &block`.
+
 ## 0.1.2 (2026-08-06)
 
 The repository link, which npm renders as a link and a browser cannot follow
