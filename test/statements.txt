@@ -100,3 +100,13 @@ end
 
 Program(ClassDefinition(class,Constant,Superclass("<",Constant),BodyWithRescue(MethodDefinition(def,MethodName(Identifier),ParameterList(ParamParen,ParameterName(Identifier),")"),BodyWithRescue(ExpressionStatement(Assignment(InstanceVariable,"=",Identifier))),end),SingletonMethodDefinition(def,self,".",MethodName(Identifier),BodyWithRescue(ExpressionStatement(MethodCall(Identifier,ArgumentList(ArgParen,Integer,")")))),end)),end))
 
+
+# A brace that opens a line opens a hash, whatever room there is for a block
+
+def payload
+  { ok: true }
+end
+
+==>
+
+Program(MethodDefinition(def,MethodName(Identifier),BodyWithRescue(ExpressionStatement(HashLiteral("{",HashEntry(Label,Boolean(true)),"}"))),end))

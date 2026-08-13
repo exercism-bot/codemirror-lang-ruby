@@ -568,8 +568,12 @@ export const contextual = new ExternalTokenizer((input: InputStream, stack: Stac
     return
   }
 
+  // A block belongs to the call it is written against, and a call ends at the
+  // end of its line. So a brace that opens a line opens a hash, however much
+  // the parser would have room for a block: `{ ok: true }` on a line of its own
+  // is the value a method hands back.
   if (input.next == Ch.BraceL) {
-    if (!stack.canShift(BlockBrace)) return
+    if (atLineStart(input) || !stack.canShift(BlockBrace)) return
     input.advance()
     return input.acceptToken(BlockBrace)
   }

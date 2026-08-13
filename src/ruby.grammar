@@ -350,9 +350,9 @@ CommandHashEntry { commandFirst !command "=>" expression | Label expression }
 
 commandFirst {
   !command (String | PercentLiteral | Symbol | Regex | Heredoc | Integer | Float |
-            CharLiteral | Constant | InstanceVariable | ClassVariable | GlobalVariable |
-            Boolean | Nil | Identifier | SelfExpression | HashLiteral | Lambda |
-            NumberedParameter | DefinedExpression)
+            CharLiteral | Constant | InstanceVariable | ClassVariable |
+            GlobalVariable | Boolean | Nil | Identifier | SelfExpression | HashLiteral |
+            Lambda | NumberedParameter | SpecialConstant | DefinedExpression)
 }
 
 IndexExpression { expression !index "[" (argument ("," argument)*)? ","? "]" }
