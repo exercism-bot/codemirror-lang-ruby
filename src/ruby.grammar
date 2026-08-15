@@ -144,7 +144,10 @@ AliasStatement { kw<"alias"> methodNameOrSymbol methodNameOrSymbol }
 
 UndefStatement { kw<"undef"> methodNameOrSymbol ("," methodNameOrSymbol)* }
 
-methodNameOrSymbol { Symbol | MethodName }
+// `alias :old_enc= :encoding=` names two setters by their symbols, and a
+// symbol ending in `=` is not one token: written that way anywhere else the
+// equals sign would be the assignment that follows it.
+methodNameOrSymbol { Symbol "="? | MethodName }
 
 // ── Definitions ───────────────────────────────────────────────────────────────
 
@@ -185,9 +188,15 @@ IndexName { "[" "]" (!member "=")? }
 ParameterList { ParamParen (parameter ("," parameter)*)? ","? ")" }
 
 parameter {
-  BlockParameter | SplatParameter | DoubleSplatParameter | KeywordParameter |
-  OptionalParameter | DestructuredParameter | ParameterName
+  BlockParameter | SplatParameter | DoubleSplatParameter | ForwardParameter |
+  KeywordParameter | OptionalParameter | DestructuredParameter | ParameterName
 }
+
+// `def call(...)` takes whatever it is given and `new(...)` hands the same on.
+// The dots are the token an endless range is written with, since what tells
+// that one from the range operator is the closing parenthesis after it, which
+// is the only place forwarding is ever written.
+ForwardParameter { EndlessRangeOp }
 
 ParameterName { Identifier }
 
@@ -341,7 +350,11 @@ ArgumentList { ArgParen (parenArgument ("," parenArgument)*)? ","? ")" }
 // a list in parentheses may hold one. Written without them the same `bar:`
 // would as easily be a key whose value is on the next line, and the shorthand
 // would take every heredoc opened at the end of a line away from its own key.
-parenArgument { ShorthandEntry | argument }
+parenArgument { ForwardArgument | ShorthandEntry | argument }
+
+// The other end of the forwarding: `new(...)` passes the lot, and a lone `*`,
+// `**` or `&` passes the one the parameter list left unnamed.
+ForwardArgument { EndlessRangeOp | "*" | "**" | "&" }
 
 argument { HashEntry | DoubleSplat | SplatExpression | BlockPass | BeginlessRange | expression }
 
@@ -505,6 +518,7 @@ keywordName {
   NumberedParameter { "_" $[1-9] }
 
   SymbolLiteral {
+    ":" "'" (![\\'] | "\\" _)* "'" |
     ":" (identifier | Constant | "[]" "="? | "<=>" | "===" | "==" | "=~" | "!~" |
          "!" "="? | "<<" | ">>" | "<=" | ">=" | "<" | ">" | "+" "@"? | "-" "@"? |
          "**" | "*" | "/" | "%" | "&" | "|" | "^" | "~" |

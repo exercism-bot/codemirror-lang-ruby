@@ -301,7 +301,10 @@ export const strings = new ExternalTokenizer((input: InputStream, stack: Stack) 
     return input.acceptToken(StringStart)
   }
 
-  if (input.next == Ch.Colon && (input.peek(1) == Ch.Quote || input.peek(1) == Ch.Apostrophe)) {
+  // `:"a"` may hold an interpolation and is read a piece at a time. `:'a'` may
+  // not, so the grammar's own tokenizer reads it whole, and this leaves it
+  // alone.
+  if (input.next == Ch.Colon && input.peek(1) == Ch.Quote) {
     input.advance(2)
     return input.acceptToken(SymbolStart)
   }
