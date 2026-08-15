@@ -144,10 +144,7 @@ AliasStatement { kw<"alias"> methodNameOrSymbol methodNameOrSymbol }
 
 UndefStatement { kw<"undef"> methodNameOrSymbol ("," methodNameOrSymbol)* }
 
-// `alias :old_enc= :encoding=` names two setters by their symbols, and a
-// symbol ending in `=` is not one token: written that way anywhere else the
-// equals sign would be the assignment that follows it.
-methodNameOrSymbol { Symbol "="? | MethodName }
+methodNameOrSymbol { Symbol | MethodName }
 
 // ── Definitions ───────────────────────────────────────────────────────────────
 
@@ -335,7 +332,11 @@ MemberExpression { expression !member ("." | "&.") (callName | operatorMethodNam
 // the parser.
 ScopeExpression { expression !member ScopeOp callName | TopScope Constant }
 
-MethodCall {
+// A call written without parentheses reads as two statements just as well:
+// `puts x` is a call, and it is also the name `puts` followed by the name `x`.
+// Nothing in the text settles that, so the tree that holds the call is asked
+// for by weight.
+MethodCall[@dynamicPrecedence=1] {
   expression !call ArgumentList BlockArgument? |
   MemberExpression !command commandArguments BlockArgument? |
   expression !call ("." | "&.") ArgumentList BlockArgument? |
@@ -360,18 +361,12 @@ argument { HashEntry | DoubleSplat | SplatExpression | BlockPass | BeginlessRang
 
 BeginlessRange { RangeOp expression }
 
-// A call written without parentheses is only a call when its first argument
-// could not have been a statement of its own. See the note at the top.
-commandArguments { sameLine (CommandHashEntry | commandFirst) (!command "," argument)* }
-
-CommandHashEntry { commandFirst !command "=>" expression | Label expression }
-
-commandFirst {
-  !command (String | PercentLiteral | Symbol | Regex | Heredoc | Integer | Float |
-            CharLiteral | Constant | InstanceVariable | ClassVariable |
-            GlobalVariable | Boolean | Nil | Identifier | SelfExpression | HashLiteral |
-            Lambda | NumberedParameter | SpecialConstant | DefinedExpression)
-}
+// A call written without parentheses takes its arguments from the line it
+// stands on, and what it may take is what a word may be given: whether the
+// characters after the space begin an argument or go on with the expression is
+// the question `tokens.ts` answers, and the mark it leaves is the whole of the
+// rule here.
+commandArguments { sameLine argument (!command "," argument)* }
 
 IndexExpression { expression !index "[" (argument ("," argument)*)? ","? "]" }
 
@@ -456,7 +451,7 @@ RescueModifier { expression !rescueMod ModRescue expression }
 
 Interpolation { InterpolationStart statement* "}" }
 
-Symbol { SymbolLiteral | QuotedSymbol }
+Symbol { SymbolLiteral | QuotedSymbol | SetterSymbol }
 
 kw<term> { @specialize[@name={term}]<identifier, term> }
 
@@ -481,6 +476,7 @@ keywordName {
   Escape,
   InterpolationStart,
   SymbolStart,
+  SetterSymbol,
   PercentLiteral
 }
 

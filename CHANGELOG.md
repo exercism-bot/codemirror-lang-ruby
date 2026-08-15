@@ -1,3 +1,37 @@
+## 0.3.0 (2026-08-15)
+
+### New features
+
+A call written without parentheses is read the way Ruby reads it. `puts x`,
+`include A::B` and `rescue_from Pundit::NotAuthorizedError, with: :x` were each
+two statements standing next to each other, because the grammar only let a bare
+argument list begin with a value token and nothing wider. What decides it in
+Ruby is the space: `puts -x` passes a value and `count - x` takes one from
+another, and a sign that touches what follows it opens an argument where one
+with room after it goes on with the expression. That is now the whole of the
+rule, and the argument itself may be anything an argument may be.
+
+`:'a'` is a symbol. It was read as the start of one and never given an end,
+because the tokenizer that closes a quoted symbol only ever looked for a double
+quote.
+
+`obj.send(:count_on_hand=, 1)` names a setter by its symbol, and `:a==b`
+compares a symbol with something. What follows the equals sign is looked at
+before it is taken.
+
+`def call(...)` takes whatever it is given and the `new(...)` under it hands the
+same on. `(*)`, `(**)` and `(&)` are the same thing for one argument.
+
+### Bug fixes
+
+A heredoc opener written inside a comment no longer promises a body. A worked
+example with `<<-XML` in it swallowed the rest of the file.
+
+An array may be the first argument of a call written without parentheses, which
+is what every Rails schema is made of: `t.index ["blob_id"], name: "x"`.
+
+20000 files of gems and applications went from 91.39% to 95.67% clean.
+
 ## 0.2.0 (2026-08-13)
 
 ### New features

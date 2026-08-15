@@ -42,11 +42,9 @@ older that is still written every day: heredocs of all four kinds, percent
 literals with any delimiter, singleton classes, operator methods, `begin`
 blocks with their rescue and ensure, and blocks in both spellings.
 
-Measured against 1447 Ruby files from Rosetta Code, 95.99% parse with no error
-node. Of the 63 that do not, 39 are not Ruby: irb transcripts, C and shell
-saved with a `.rb` name, snippets cut off in the middle of a string, and
-pseudo-code with a literal `...` in it. The 24 that are Ruby average two error
-nodes each, and no two of them are the same problem.
+Measured against 20000 files of published gems and applications, 95.67% parse
+with no error node. What is left is flat: 1668 shapes over 865 files, and the
+largest of them covers a few dozen.
 
 ## What a tokenizer has to settle
 

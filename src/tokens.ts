@@ -11,6 +11,7 @@ import {
   Escape,
   InterpolationStart,
   SymbolStart,
+  SetterSymbol,
   PercentLiteral,
   RegexStart,
   RegexEnd,
@@ -82,6 +83,10 @@ const enum Ch {
   Pipe = 124,
   BraceR = 125,
   Tilde = 126
+}
+
+function isNameStart(ch: number) {
+  return isWordChar(ch) && !(ch >= Ch.Zero && ch <= Ch.Nine)
 }
 
 function isWordChar(ch: number) {
@@ -182,7 +187,7 @@ export const heredocs = new ExternalTokenizer((input: InputStream, stack: Stack)
 
   if (input.next != Ch.Newline) return
 
-  const line = lineBefore(input)
+  const line = beforeComment(lineBefore(input))
   const names: Array<{name: string; indented: boolean}> = []
   heredocOpener.lastIndex = 0
   for (let match; (match = heredocOpener.exec(line)); ) {
@@ -194,6 +199,22 @@ export const heredocs = new ExternalTokenizer((input: InputStream, stack: Stack)
   for (const {name, indented} of names) readHeredocBody(input, name, indented)
   input.acceptToken(HeredocBody)
 })
+
+// A comment may hold anything, a worked example with `<<-XML` in it among the
+// rest, and nothing in it promises a body. The line is looked at as text here
+// rather than as tokens, so the comment is cut off the end of it first, which
+// wants knowing which `#` stands outside a string.
+function beforeComment(line: string) {
+  let quote = ""
+  for (let pos = 0; pos < line.length; pos++) {
+    const ch = line[pos]
+    if (ch == "\\") pos++
+    else if (quote) { if (ch == quote) quote = "" }
+    else if (ch == '"' || ch == "'" || ch == "`") quote = ch
+    else if (ch == "#") return line.slice(0, pos)
+  }
+  return line
+}
 
 function lineBefore(input: InputStream) {
   let text = ""
@@ -299,6 +320,22 @@ export const strings = new ExternalTokenizer((input: InputStream, stack: Stack) 
   if (input.next == Ch.Quote || input.next == Ch.Backtick) {
     input.advance()
     return input.acceptToken(StringStart)
+  }
+
+  // `obj.send(:count_on_hand=, 1)` names a setter and `:a==b` compares a symbol
+  // with something. A token that took the longer match would read the second as
+  // the first, so what follows the equals sign is looked at before it is taken.
+  if (input.next == Ch.Colon && isNameStart(input.peek(1)) && stack.canShift(SetterSymbol)) {
+    let pos = 1
+    while (isWordChar(input.peek(pos))) pos++
+    const after = input.peek(pos + 1)
+    if (
+      input.peek(pos) == Ch.Equals &&
+      after != Ch.Equals && after != Ch.Greater && after != Ch.Tilde
+    ) {
+      input.advance(pos + 1)
+      return input.acceptToken(SetterSymbol)
+    }
   }
 
   // `:"a"` may hold an interpolation and is read a piece at a time. `:'a'` may
@@ -450,10 +487,45 @@ const modifiers: Array<[string, number]> = [
 /// follows is still read as itself.
 export const lineMarks = new ExternalTokenizer(
   (input: InputStream) => {
-    if (!atLineStart(input)) input.acceptToken(sameLine)
+    if (atLineStart(input)) return
+    // The mark stands where the previous token ended, which is in front of the
+    // space that follows it, so what comes after that space is what says
+    // whether the line has ended. A comment ends it as squarely as a newline,
+    // and a backslash carries it on.
+    let pos = 0
+    for (;;) {
+      const ch = input.peek(pos)
+      if (ch == Ch.Space || ch == Ch.Tab || ch == Ch.Return) pos++
+      else if (ch == Ch.Backslash && input.peek(pos + 1) == Ch.Newline) pos += 2
+      else if (ch == Ch.Hash) { while (input.peek(pos) != Ch.Newline && input.peek(pos) != Ch.EOF) pos++ }
+      else break
+    }
+    if (!pos || !opensArgument(input, pos)) return
+    input.acceptToken(sameLine)
   },
   {extend: true}
 )
+
+// `puts -x` passes a value and `count - x` takes one from another, and the
+// space is the whole of the difference. Ruby reads the second character of the
+// pair the same way: a sign that touches what follows it opens an argument, and
+// one with room after it goes on with the expression. Everything that could
+// only ever begin a value opens an argument whatever follows it.
+function opensArgument(input: InputStream, pos: number) {
+  const ch = input.peek(pos)
+  if (ch < 0 || ch == Ch.Newline) return false
+  if (isWordChar(ch) || ch == Ch.Quote || ch == Ch.Apostrophe || ch == Ch.Backtick ||
+      ch == Ch.At || ch == Ch.Dollar || ch == Ch.BracketL) return true
+  if (ch == Ch.Colon) return input.peek(pos + 1) != Ch.Colon
+  if (ch == Ch.Star || ch == Ch.Amp || ch == Ch.Dash || ch == Ch.Plus ||
+      ch == Ch.Slash || ch == Ch.Percent || ch == Ch.Bang || ch == Ch.Tilde ||
+      ch == Ch.Less) {
+    const after = input.peek(pos + 1)
+    return after != Ch.Space && after != Ch.Tab && after != Ch.Newline &&
+      after != Ch.Equals && after != Ch.EOF
+  }
+  return false
+}
 
 /// `A::B` reaches into a constant and `::B` starts again at the top of the
 /// tree, and the two are the same two characters. What tells them apart is

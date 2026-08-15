@@ -13,7 +13,7 @@ puts "total: #{a + b} of #{total}\n"
 
 ==>
 
-Program(ExpressionStatement(Identifier),ExpressionStatement(String(StringStart,StringContent,Interpolation(InterpolationStart,ExpressionStatement(BinaryExpression(Identifier,"+",Identifier)),"}"),StringContent,Interpolation(InterpolationStart,ExpressionStatement(Identifier),"}"),Escape,StringEnd)))
+Program(ExpressionStatement(MethodCall(Identifier,String(StringStart,StringContent,Interpolation(InterpolationStart,ExpressionStatement(BinaryExpression(Identifier,"+",Identifier)),"}"),StringContent,Interpolation(InterpolationStart,ExpressionStatement(Identifier),"}"),Escape,StringEnd))))
 
 # A percent literal picks its own delimiter and nests it
 
@@ -34,7 +34,7 @@ run sql
 
 ==>
 
-Program(ExpressionStatement(Assignment(Identifier,"=",Heredoc)),HeredocBody,ExpressionStatement(Identifier),ExpressionStatement(Identifier))
+Program(ExpressionStatement(Assignment(Identifier,"=",Heredoc)),HeredocBody,ExpressionStatement(MethodCall(Identifier,Identifier)))
 
 # A symbol names a method, an operator or a variable
 
