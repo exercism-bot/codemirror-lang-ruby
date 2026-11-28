@@ -160,7 +160,8 @@ BareParameterList[@name=ParameterList] { sameLine parameter ("," parameter)* }
 
 SingletonMethodDefinition {
   kw<"def"> singletonTarget "." MethodName
-  (!call ParameterList)? BodyWithRescue kw<"end">
+  (!call ParameterList)? BodyWithRescue kw<"end"> |
+  kw<"def"> singletonTarget "." MethodName (!call ParameterList)? "=" expression
 }
 
 singletonTarget { kw<"self"> | Constant | Identifier | InstanceVariable }

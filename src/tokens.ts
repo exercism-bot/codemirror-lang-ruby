@@ -373,6 +373,14 @@ function readPercentLiteral(input: InputStream) {
   if (open == Ch.EOF || open == Ch.Space || open == Ch.Tab || open == Ch.Newline || isWordChar(open)) {
     return
   }
+  // `n %= 60` is an operator assignment. The grammar skips newlines, so a new
+  // statement could start at the `%` as well, and `%=` would open a literal
+  // that runs to the next `=`. A bare `%=` with a space after it is how the
+  // assignment is written, and a literal is never written that way.
+  if (pos == 1 && open == Ch.Equals) {
+    const after = input.peek(2)
+    if (after == Ch.Space || after == Ch.Tab || after == Ch.Newline) return
+  }
   const close = percentClosers[open] ?? open
   const nests = close != open
 

@@ -118,3 +118,14 @@ set(service_name:, enabled: true)
 ==>
 
 Program(ExpressionStatement(MethodCall(Identifier,ArgumentList(ArgParen,ShorthandEntry(Label),",",HashEntry(Label,Boolean(true)),")"))))
+
+# A percent sign with an equals sign and a space after it assigns
+
+def tick
+  n /= 2
+  n %= 60
+end
+
+==>
+
+Program(MethodDefinition(def,MethodName(Identifier),BodyWithRescue(ExpressionStatement(OperatorAssignment(Identifier,OpAssign,Integer)),ExpressionStatement(OperatorAssignment(Identifier,OpAssign,Integer))),end))

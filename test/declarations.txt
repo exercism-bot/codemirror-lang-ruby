@@ -96,3 +96,12 @@ end
 ==>
 
 Program(MethodDefinition(def,MethodName(Identifier),BodyWithRescue(ExpressionStatement(Identifier)),end))
+
+# A singleton method may be endless
+
+def self.limit = 50
+def self.pattern(x) = /a/
+
+==>
+
+Program(SingletonMethodDefinition(def,self,".",MethodName(Identifier),"=",Integer),SingletonMethodDefinition(def,self,".",MethodName(Identifier),ParameterList(ParamParen,ParameterName(Identifier),")"),"=",Regex(RegexStart,StringContent,RegexEnd)))
