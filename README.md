@@ -1,4 +1,31 @@
-# @codincod/codemirror-lang-ruby [![NPM version](https://img.shields.io/npm/v/@codincod/codemirror-lang-ruby.svg)](https://www.npmjs.org/package/@codincod/codemirror-lang-ruby)
+# @exercism/codemirror-lang-ruby [![NPM version](https://img.shields.io/npm/v/@exercism/codemirror-lang-ruby.svg)](https://www.npmjs.org/package/@exercism/codemirror-lang-ruby)
+
+## This fork
+
+This is Exercism's fork of
+[`@codincod/codemirror-lang-ruby`](https://codeberg.org/reeven/codemirror-lang-ruby)
+by CodinCod, released under the MIT license. Exercism uses it in the Ruby
+editor on [exercism.org](https://exercism.org). Our changes live on the
+`exercism` branch, and are published as `@exercism/codemirror-lang-ruby`.
+
+The fork adds completion to the package:
+
+- Keywords, the methods called without a receiver (such as `puts` and
+  `attr_reader`), and the core classes.
+- Snippets for methods, classes, modules, conditionals, loops, `case`, `begin`
+  and `rescue`, blocks and lambdas.
+- The names declared in the file. A local variable or parameter is offered in
+  the scope that declares it, once it has been declared. Methods, classes and
+  constants are offered everywhere. After `@`, the instance variables of the
+  surrounding class are offered.
+- The common methods of the core classes, after a `.`.
+
+Nothing is offered inside strings, comments or symbols. Code inside `#{...}`
+is completed like any other code.
+
+The fork also parses endless singleton methods (`def self.limit = 50`) and
+reads `n %= 60` as an assignment when it follows another line.
+
 
 [ [**CHANGELOG**](https://codeberg.org/reeven/codemirror-lang-ruby/src/branch/master/CHANGELOG.md) ]
 
@@ -16,7 +43,7 @@ This code is released under an
 
 ```javascript
 import {EditorView, basicSetup} from "codemirror"
-import {ruby} from "@codincod/codemirror-lang-ruby"
+import {ruby} from "@exercism/codemirror-lang-ruby"
 
 const view = new EditorView({
   parent: document.body,

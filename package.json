@@ -1,7 +1,7 @@
 {
-  "name": "@codincod/codemirror-lang-ruby",
+  "name": "@exercism/codemirror-lang-ruby",
   "version": "0.4.0",
-  "description": "Ruby language support for the CodeMirror code editor",
+  "description": "Ruby language support for the CodeMirror code editor, with completion, as used on Exercism",
   "keywords": [
     "editor",
     "code",
@@ -44,9 +44,12 @@
     "@lezer/generator": "^1.7.0",
     "typescript": "^5.6.0"
   },
-  "homepage": "https://codincod.com/",
+  "homepage": "https://github.com/exercism/codemirror-lang-ruby",
   "repository": {
     "type": "git",
-    "url": "https://codeberg.org/reeven/codemirror-lang-ruby"
+    "url": "https://github.com/exercism/codemirror-lang-ruby"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

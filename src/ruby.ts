@@ -10,7 +10,8 @@ import {
   TreeIndentContext
 } from "@codemirror/language"
 import {styleTags, tags as t} from "@lezer/highlight"
-import {completeFromList, CompletionSource} from "@codemirror/autocomplete"
+import {CompletionSource} from "@codemirror/autocomplete"
+import {keywordSource, memberMethodSource, localCompletionSource, snippets} from "./complete.js"
 
 // A Ruby body is opened by a word and closed by `end`, so there is no bracket
 // to hang the indentation on. What decides it is the first word of the line
@@ -119,44 +120,19 @@ export const rubyLanguage = LRLanguage.define({
   }
 })
 
-const keywords = (
-  "alias and begin break case class def defined? do else elsif end ensure false for if " +
-  "in module next nil not or redo rescue retry return self super then true undef unless " +
-  "until when while yield __FILE__ __LINE__ __dir__ __method__ lambda proc require " +
-  "require_relative attr_accessor attr_reader attr_writer include extend prepend " +
-  "private public protected module_function raise loop catch throw"
-)
-  .split(" ")
-  .map(label => ({label, type: "keyword"}))
+/// Autocompletion for Ruby's keywords, snippets and the parts of the core
+/// library that are used often enough to be worth proposing.
+export const rubyCompletion: CompletionSource = keywordSource
 
-// The classes and methods somebody reaches for without looking them up, which
-// is the half of the core library worth proposing.
-const types = [
-  "Array", "Hash", "String", "Symbol", "Integer", "Float", "Numeric", "Rational", "Complex",
-  "Range", "Regexp", "Struct", "Set", "Time", "File", "Dir", "IO", "Enumerable", "Comparable",
-  "Kernel", "Object", "BasicObject", "Module", "Class", "Proc", "Method", "Thread", "Mutex",
-  "Exception", "StandardError", "RuntimeError", "ArgumentError", "TypeError", "NameError",
-  "NoMethodError", "ZeroDivisionError", "IndexError", "KeyError", "StopIteration", "Math"
-].map(label => ({label, type: "class"}))
-
-const methods = [
-  "puts", "print", "p", "pp", "gets", "each", "each_with_index", "each_with_object", "map",
-  "flat_map", "select", "reject", "reduce", "inject", "sort", "sort_by", "min", "max",
-  "min_by", "max_by", "sum", "count", "find", "detect", "group_by", "partition", "zip",
-  "take", "take_while", "drop", "drop_while", "first", "last", "reverse", "uniq", "flatten",
-  "compact", "join", "split", "gsub", "sub", "match", "scan", "chomp", "strip", "to_s",
-  "to_i", "to_f", "to_a", "to_h", "to_sym", "freeze", "frozen?", "dup", "clone", "inspect",
-  "respond_to?", "send", "instance_variable_get", "define_method", "new", "times", "upto",
-  "downto", "step", "format", "sprintf", "printf"
-].map(label => ({label, type: "method"}))
-
-/// Autocompletion for Ruby's keywords and the parts of the core library that
-/// are used often enough to be worth proposing.
-export const rubyCompletion: CompletionSource = completeFromList([...keywords, ...types, ...methods])
-
-/// Ruby language support, with completion for keywords and the core library.
+/// Ruby language support, with completion for keywords, snippets, the core
+/// library and the names declared in the file.
 export function ruby() {
-  return new LanguageSupport(rubyLanguage, [rubyLanguage.data.of({autocomplete: rubyCompletion})])
+  return new LanguageSupport(rubyLanguage, [
+    rubyLanguage.data.of({autocomplete: keywordSource}),
+    rubyLanguage.data.of({autocomplete: memberMethodSource}),
+    rubyLanguage.data.of({autocomplete: localCompletionSource})
+  ])
 }
 
+export {localCompletionSource, snippets}
 export {parser}
