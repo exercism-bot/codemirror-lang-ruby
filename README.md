@@ -6,7 +6,7 @@ This is Exercism's fork of
 [`@codincod/codemirror-lang-ruby`](https://codeberg.org/reeven/codemirror-lang-ruby)
 by CodinCod, released under the MIT license. Exercism uses it in the Ruby
 editor on [exercism.org](https://exercism.org). Our changes live on the
-`exercism` branch, and are published as `@exercism/codemirror-lang-ruby`.
+`main` branch, and are published as `@exercism/codemirror-lang-ruby`.
 
 The fork adds completion to the package:
 
@@ -24,7 +24,7 @@ Nothing is offered inside strings, comments or symbols. Code inside `#{...}`
 is completed like any other code.
 
 The fork also parses endless singleton methods (`def self.limit = 50`) and
-reads `n %= 60` as an assignment when it follows another line.
+reads `n %= 60` as an assignment when that line comes after another line of code.
 
 
 [ [**CHANGELOG**](https://codeberg.org/reeven/codemirror-lang-ruby/src/branch/master/CHANGELOG.md) ]
